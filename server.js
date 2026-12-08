@@ -10,9 +10,17 @@ const allowedOrigins = (process.env.CORS_ORIGIN || '')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+const vercelFrontendPattern = /^https:\/\/frontend(?:-[a-z0-9-]+)?-pooja-be2d\.vercel\.app$/;
+
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+    if (
+      !origin
+      || allowedOrigins.length === 0
+      || allowedOrigins.includes(origin)
+      || origin === 'https://frontend-dprjfz7zl-pooja-be2d.vercel.app'
+      || vercelFrontendPattern.test(origin)
+    ) {
       return callback(null, true);
     }
     return callback(new Error('Origin not allowed by CORS'));
