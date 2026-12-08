@@ -34,6 +34,13 @@ async function ensureDatabase(req, res, next) {
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', services: ['attendance-api'] });
 });
+app.get('/', (req, res) => {
+  res.json({
+    status: 'ok',
+    message: 'Attendance backend is running',
+    health: '/api/health'
+  });
+});
 app.use('/api', ensureDatabase, apiRoutes);
 
 app.use((error, req, res, next) => {
