@@ -1,5 +1,6 @@
 const path = require('path');
 const mysql = require('mysql2/promise');
+const bcrypt = require('bcryptjs');
 require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 
 const dbSsl = process.env.DB_SSL === 'true'
@@ -166,6 +167,30 @@ async function initializeDatabase() {
     }
     if (!existingColumns.has('manager_admin_id')) {
       await pool.query('ALTER TABLE users ADD COLUMN manager_admin_id BIGINT NULL');
+    }
+    await pool.query("ALTER TABLE users MODIFY role ENUM('superadmin', 'admin', 'employee') NOT NULL DEFAULT 'employee'");
+    const bootstrapUsername = process.env.BOOTSTRAP_SUPERADMIN_USERNAME?.trim();
+    const bootstrapPassword = process.env.BOOTSTRAP_SUPERADMIN_PASSWORD;
+    const bootstrapName = process.env.BOOTSTRAP_SUPERADMIN_NAME?.trim() || 'Super Admin';
+    if (bootstrapUsername && bootstrapPassword) {
+      const [existingUsers] = await pool.query(
+        'SELECT id FROM users WHERE username = ? LIMIT 1',
+        [bootstrapUsername]
+      );
+      const passwordHash = await bcrypt.hash(bootstrapPassword, 12);
+      if (existingUsers.length > 0) {
+        await pool.query(
+          'UPDATE users SET password = ?, role = ?, name = ?, position = ?, is_active = TRUE WHERE id = ?',
+          [passwordHash, 'superadmin', bootstrapName, 'Super Administrator', existingUsers[0].id]
+        );
+      } else {
+        const [idResult] = await pool.query('SELECT COALESCE(MAX(id), 1000000000) + 1 AS next_id FROM users');
+        await pool.query(
+          'INSERT INTO users (id, username, password, role, name, position, is_active) VALUES (?, ?, ?, ?, ?, ?, TRUE)',
+          [idResult[0].next_id, bootstrapUsername, passwordHash, 'superadmin', bootstrapName, 'Super Administrator']
+        );
+      }
+      console.log(`Bootstrap superadmin '${bootstrapUsername}' is ready.`);
     }
     await pool.query("ALTER TABLE users MODIFY role ENUM('superadmin', 'admin', 'employee') NOT NULL DEFAULT 'employee'");
     await pool.query("UPDATE users SET location_id = 1 WHERE location_id IS NULL");
